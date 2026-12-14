@@ -1,0 +1,65 @@
+name: Build check
+
+# Proves the add on Dockerfile builds from source and the Hub starts, on both
+# architectures the add on declares. Nothing is pushed anywhere.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: "Build ${{ matrix.arch }}"
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate add on files
+        run: |
+          grep -q '^slug: hamh$' hamh/config.yaml
+          if grep -q '^image:' hamh/config.yaml; then echo "config.yaml must have no image key"; exit 1; fi
+      - name: Build the add on image
+        run: docker build --platform ${{ matrix.platform }} -t hamh-check hamh
+      - name: Hub starts and answers health
+        run: |
+          # The Hub holds its web port closed until Home Assistant answers, so a
+          # small stand-in websocket plays Home Assistant (accepts any token).
+          cat > mockha.cjs <<'JS'
+          const { WebSocketServer } = require("/install/node_modules/ws");
+          const http = require("node:http");
+          const server = http.createServer((q, s) => { s.end("{}"); });
+          const wss = new WebSocketServer({ server, path: "/api/websocket" });
+          wss.on("connection", (ws) => {
+            ws.send(JSON.stringify({ type: "auth_required", ha_version: "2026.12.0" }));
+            ws.on("message", (m) => {
+              const msg = JSON.parse(m.toString());
+              if (msg.type === "auth") return ws.send(JSON.stringify({ type: "auth_ok", ha_version: "2026.12.0" }));
+              const result = msg.type === "get_config" ? { version: "2026.12.0", state: "RUNNING", components: [], unit_system: {} } : [];
+              ws.send(JSON.stringify({ id: msg.id, type: "result", success: true, result }));
+            });
+          });
+          server.listen(8123, "127.0.0.1");
+          JS
+          docker run -d --name hamh-check -e HAMH_HOME_ASSISTANT_ACCESS_TOKEN=ci-placeholder \
+            -v "$PWD/mockha.cjs:/mockha.cjs" --entrypoint sh hamh-check -c \
+            'node /mockha.cjs & exec home-assistant-matter-hub start --storage-location=/tmp/data --web-port=8482 --home-assistant-url=http://127.0.0.1:8123 --disable-log-colors=true'
+          for i in $(seq 1 30); do
+            if docker exec hamh-check node -e 'fetch("http://127.0.0.1:8482/api/health/live").then(r=>process.exit(r.status===200?0:1),()=>process.exit(1))'; then
+              echo "health live answered"; docker logs hamh-check; exit 0
+            fi
+            sleep 3
+          done
+          docker logs hamh-check
+          echo "health did not answer"; exit 1
