@@ -6,7 +6,7 @@
 # in config.yaml so Supervisor offers the rebuild. Supervisor passes only its own
 # build args, so this default is what an install gets.
 ARG NODE_VERSION="24"
-ARG HAMH_REF="1ae823f2c58a077b9511778df434c651521a5623"
+ARG HAMH_REF="6d59418a6b63a9e12772d09a1385963eb95151d0"
 ARG HAMH_REPO="https://github.com/teambakker/home-assistant-matter-hub.git"
 
 # Stage 1: fetch the source at the ref and build package.tgz the way upstream's
