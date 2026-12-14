@@ -1,0 +1,40 @@
+version: "2.1.1-fork.1"
+slug: hamh
+name: Home-Assistant-Matter-Hub
+description: Publish your entities from Home Assistant to any Matter-compatible controller like Alexa, Apple Home or Google Home.
+url: https://github.com/teambakker/home-assistant-matter-hub
+panel_icon: mdi:hub
+panel_title: Matter Hub
+homeassistant: 2024.1.0
+homeassistant_api: true
+host_network: true
+init: false
+arch:
+  - aarch64
+  - amd64
+ingress: true
+ingress_port: 0
+map:
+  - app_config:rw
+options:
+  app_log_level: info
+  protocol_log_level: info
+  disable_log_colors: false
+  mdns_network_interface: ""
+  mdns_strip_global_ipv6: false
+  heap_size_mb: 0
+  access_token: ""
+  home_assistant_url: "http://127.0.0.1:8123"
+  allow_local_access: false
+  local_api_password: ""
+schema:
+  app_log_level: list(silly|debug|info|notice|warn|error|fatal)
+  protocol_log_level: list(silly|debug|info|notice|warn|error|fatal)
+  disable_log_colors: bool
+  mdns_network_interface: "str?"
+  mdns_strip_global_ipv6: bool
+  heap_size_mb: int(0,8192)
+  access_token: "password?"
+  home_assistant_url: "url?"
+  allow_local_access: bool
+  local_api_password: "password?"
