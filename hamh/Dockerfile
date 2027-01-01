@@ -6,7 +6,7 @@
 # in config.yaml so Supervisor offers the rebuild. Supervisor passes only its own
 # build args, so this default is what an install gets.
 ARG NODE_VERSION="24"
-ARG HAMH_REF="6d59418a6b63a9e12772d09a1385963eb95151d0"
+ARG HAMH_REF="20f9ddfae392372cd4d43a701e02ecde7b6cb8a4"
 ARG HAMH_REPO="https://github.com/teambakker/home-assistant-matter-hub.git"
 
 # Stage 1: fetch the source at the ref and build package.tgz the way upstream's
@@ -32,7 +32,7 @@ RUN APP_VERSION="${PACKAGE_VERSION}" pnpm run build
 # and entrypoint taken from stage 1 instead of the build context.
 FROM node:${NODE_VERSION}-alpine AS nodebuild
 
-FROM ghcr.io/hassio-addons/base:18.2.1
+FROM ghcr.io/hassio-addons/base:22.0.0
 
 RUN apk add --no-cache libstdc++ bash
 COPY --from=nodebuild /usr/local/bin/node /usr/local/bin/
@@ -48,6 +48,11 @@ VOLUME /config
 
 COPY --from=build /src/apps/home-assistant-matter-hub/addon.docker-entrypoint.sh /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh
+# A bashio function missing from the base image would only show up when the add on starts.
+RUN bash -c 'source /usr/lib/bashio/bashio.sh; \
+    for name in $(grep -oE "bashio::[a-z0-9_.]*[a-z0-9_]" /docker-entrypoint.sh | sort -u); do \
+      declare -F "$name" > /dev/null || { echo "$name is not in the base image" >&2; exit 1; }; \
+    done'
 
 ARG PACKAGE_VERSION="fork"
 ENV APP_VERSION="${PACKAGE_VERSION}"
@@ -77,6 +82,6 @@ RUN printf '%s\n' \
  && cd /install \
  && npm install --omit=dev --no-audit --no-fund \
  && ln -s /install/node_modules/.bin/home-assistant-matter-hub /usr/local/bin/home-assistant-matter-hub \
- && rm /install/package.tgz
+ && rm -rf /install/package.tgz /root/.npm
 
 CMD ["/docker-entrypoint.sh"]
